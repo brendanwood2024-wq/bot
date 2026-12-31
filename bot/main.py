@@ -12,7 +12,7 @@ from bot.services.reminders import reminder_loop
 load_dotenv()
 
 async def get_prefix(bot, message):
-    prefix = 'E'
+    prefix = 'c'
     if message.guild and bot.db.pool:
         saved = await bot.db.pool.fetchval('SELECT prefix FROM guild_settings WHERE guild_id=$1', message.guild.id)
         if saved:
