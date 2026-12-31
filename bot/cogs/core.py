@@ -23,11 +23,11 @@ class DungeonGuideView(discord.ui.View):
         self.next.disabled = number == 15
         await interaction.response.edit_message(embed=self.cog.build_dungeon_embed(number), view=self)
 
-    @discord.ui.button(label='◀ Previous', style=discord.ButtonStyle.secondary)
+    @discord.ui.button(label='◀ Previous', style=discord.ButtonStyle.secondary, row=1)
     async def previous(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self.show(interaction, max(1, self.current - 1))
 
-    @discord.ui.button(label='Next ▶', style=discord.ButtonStyle.primary)
+    @discord.ui.button(label='Next ▶', style=discord.ButtonStyle.primary, row=1)
     async def next(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self.show(interaction, min(15, self.current + 1))
 
