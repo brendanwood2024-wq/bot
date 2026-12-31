@@ -153,7 +153,7 @@ class Core(commands.Cog):
     @staticmethod
     def _duration_seconds(value):
         """Read explicit human durations or Discord absolute timestamps; never infer a default."""
-        timestamp = re.search(r"<t:(\\d+)(?::[tTdDfFR])?>", value)
+        timestamp = re.search(r"<t:(\d+)(?::[tTdDfFR])?>", value)
         if timestamp:
             return max(0, int(timestamp.group(1)) - int(datetime.now(timezone.utc).timestamp()))
         units = {
@@ -162,9 +162,9 @@ class Core(commands.Cog):
             "m": 60, "min": 60, "mins": 60, "minute": 60, "minutes": 60,
             "s": 1, "sec": 1, "secs": 1, "second": 1, "seconds": 1,
         }
-        matches = re.findall(r"(\\d+)\\s*(d|days?|h|hrs?|hours?|m|mins?|minutes?|s|secs?|seconds?)\\b", value.casefold())
+        matches = re.findall(r"(\d+)\s*(d|days?|h|hrs?|hours?|m|mins?|minutes?|s|secs?|seconds?)\b", value.casefold())
         if not matches:
-            return 0 if re.search(r"\\b(ready|available|no cooldown)\\b", value, re.I) else None
+            return 0 if re.search(r"\b(ready|available|no cooldown)\b", value, re.I) else None
         total = 0
         for amount, unit in matches:
             total += int(amount) * units[unit]
