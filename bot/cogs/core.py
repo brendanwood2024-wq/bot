@@ -80,9 +80,14 @@ class Core(commands.Cog):
                 "final five cards and ownership are known."
             )
 
-        # Dungeon combat advice follows the supplied D1–D9 command mechanics.
-        if any(term in lower for term in ("dungeon", "dragon", "boss hp", "bite", "epic punch",
-                                          "healing spell", "time dragon")):
+        # Never classify a cooldown/ready list as live gameplay.
+        if re.search(r"\\b(cooldowns?|ready)\\b", lower):
+            return None
+
+        # Dungeon advice requires combat-specific wording; a bare "dungeon"
+        # label in a cooldown list, menu, or profile is not evidence of a fight.
+        if any(term in lower for term in ("boss hp", "epic punch", "healing spell",
+                                          "time dragon", "the dragon attacks", "dragon uses")):
             return (
                 "🐉 **Dungeon activity detected**\n"
                 "For the standard dragon fights: **Power** has the biggest hit (400% AT) but "
