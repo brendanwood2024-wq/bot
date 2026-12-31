@@ -222,18 +222,6 @@ class Core(commands.Cog):
         ]
         await interaction.response.send_message("\n".join(lines), ephemeral=True)
 
-    @app_commands.command(name="remind", description="Create a one-time reminder.")
-    async def remind(self, interaction: discord.Interaction, activity: str,
-                     in_minutes: app_commands.Range[int, 1, 10080]):
-        due_at = datetime.now(timezone.utc) + timedelta(minutes=in_minutes)
-        await self.bot.db.pool.execute("""
-            INSERT INTO reminders(user_id,guild_id,channel_id,activity,due_at)
-            VALUES($1,$2,$3,$4,$5)
-        """, interaction.user.id, interaction.guild_id, interaction.channel_id, activity, due_at)
-        await interaction.response.send_message(
-            f"Reminder set for **{activity}** in {in_minutes} minutes.", ephemeral=True
-        )
-
     @app_commands.command(name="card-set", description="Save your current count for a card.")
     async def card_set(self, interaction: discord.Interaction, card: str,
                        count: app_commands.Range[int, 0, 1000000]):
@@ -360,7 +348,7 @@ class Core(commands.Cog):
             value=(
                 f'`{p}cd` — View your tracked cooldowns.\n'
                 f'`{p}cooldowns` — Alias for cd.\n'
-                f'`{p}remind 30 Fishing` — Set a reminder in 30 minutes (1–10080 minutes).'
+                'Cooldowns are read from tracked activity data; no manual reminder-setting command.'
             ),
             inline=False
         )
@@ -397,15 +385,6 @@ class Core(commands.Cog):
             await ctx.send('No saved profile yet. Use /profile set to save your stats.')
             return
         await ctx.send(f"**Your profile**\nLevel: {row['level']} · Strength: {row['strength']} · Defense: {row['defense']}")
-
-    @commands.command(name='remind')
-    async def text_remind(self, ctx, in_minutes: int, *, activity: str):
-        if not 1 <= in_minutes <= 10080:
-            await ctx.send('Choose a reminder between 1 and 10080 minutes.')
-            return
-        due_at = datetime.now(timezone.utc) + timedelta(minutes=in_minutes)
-        await self.bot.db.pool.execute('INSERT INTO reminders(user_id,guild_id,channel_id,activity,due_at) VALUES($1,$2,$3,$4,$5)', ctx.author.id, ctx.guild.id, ctx.channel.id, activity, due_at)
-        await ctx.send(f'Reminder set for **{activity}** in {in_minutes} minutes.')
 
     @commands.command(name='cardhelp', aliases=['card-help'])
     async def text_card_help(self, ctx):
