@@ -4,6 +4,42 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+
+
+class DungeonGuideView(discord.ui.View):
+    def __init__(self, cog, current=1):
+        super().__init__(timeout=300)
+        self.cog = cog
+        self.current = current
+        self.add_item(DungeonPicker(self))
+        self.previous.disabled = current == 1
+        self.next.disabled = current == 15
+
+    async def show(self, interaction, number):
+        self.current = number
+        self.children[0].options = [discord.SelectOption(label=f'Dungeon {n}', value=str(n), description=self.cog.dungeon_label(n)[:100], default=(n == number)) for n in range(1, 16)]
+        self.previous.disabled = number == 1
+        self.next.disabled = number == 15
+        await interaction.response.edit_message(embed=self.cog.build_dungeon_embed(number), view=self)
+
+    @discord.ui.button(label='◀ Previous', style=discord.ButtonStyle.secondary)
+    async def previous(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self.show(interaction, max(1, self.current - 1))
+
+    @discord.ui.button(label='Next ▶', style=discord.ButtonStyle.primary)
+    async def next(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self.show(interaction, min(15, self.current + 1))
+
+
+class DungeonPicker(discord.ui.Select):
+    def __init__(self, parent_view):
+        self.parent_view = parent_view
+        options = [discord.SelectOption(label=f'Dungeon {n}', value=str(n), description=parent_view.cog.dungeon_label(n)[:100], default=(n == parent_view.current)) for n in range(1, 16)]
+        super().__init__(placeholder='Choose a dungeon…', min_values=1, max_values=1, options=options, row=0)
+
+    async def callback(self, interaction: discord.Interaction):
+        await self.parent_view.show(interaction, int(self.values[0]))
+
 class Core(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
@@ -129,25 +165,42 @@ class Core(commands.Cog):
         9: ("The OwO Dragon", 2500000, "210,000–310,000", 15000, 283, "Bite 100% / 120% AT; Stab 70% / 200% AT; Power 40% / 400% AT; Dodge 50% / 150% AT", "Coin Sword [Hyper]; Edgy Armor [Hyper]", "Level 55; AT 282; DEF 459; Life 370; Carry DEF 330"),
     }
 
+    def dungeon_label(self, number: int):
+        if number in self.DUNGEON_DATA:
+            return self.DUNGEON_DATA[number][0]
+        return {10: 'EDGY Dragon', 11: 'ULTRA-EDGY Dragon', 12: 'OMEGA Dragon', 13: 'ULTRA-OMEGA Dragon', 14: 'GODLY Dragon', 15: 'TIME Dragon (15.1 / 15.2)'}.get(number, 'Unknown dungeon')
+
     def build_dungeon_embed(self, number: int):
-        if number not in self.DUNGEON_DATA:
-            return None
-        name, key, reward, hp, boss_at, commands_text, gear, stats = self.DUNGEON_DATA[number]
-        embed = discord.Embed(title=f"Dungeon Guide — D{number}: {name}", color=discord.Color.dark_purple())
-        embed.add_field(name="Entry key", value=f"{key:,} coins", inline=True)
-        embed.add_field(name="Reward", value=f"{reward} coins", inline=True)
-        embed.add_field(name="Boss", value=f"{hp:,} HP per player\nBoss AT: {boss_at}", inline=True)
-        embed.add_field(name="Fight commands", value=commands_text, inline=False)
-        embed.add_field(name="Recommended gear", value=gear, inline=False)
-        embed.add_field(name="Recommended stats", value=stats, inline=False)
-        embed.add_field(name="Time limit", value="2.5 minutes per player (up to 10 minutes for four players).", inline=False)
-        embed.set_footer(text="Guide data supplied by the server owner. Verify in-game before spending coins.")
+        embed = discord.Embed(title=f'Dungeon Guide — D{number}: {self.dungeon_label(number)}', color=discord.Color.dark_purple())
+        if number in self.DUNGEON_DATA:
+            name, key, reward, hp, boss_at, commands_text, gear, stats = self.DUNGEON_DATA[number]
+            embed.add_field(name='Entry key', value=f'{key:,} coins', inline=True)
+            embed.add_field(name='Reward', value=f'{reward} coins', inline=True)
+            embed.add_field(name='Boss', value=f'{hp:,} HP per player\nBoss AT: {boss_at}', inline=True)
+            embed.add_field(name='Fight commands', value=commands_text, inline=False)
+            embed.add_field(name='Recommended gear', value=gear, inline=False)
+            embed.add_field(name='Recommended stats', value=stats, inline=False)
+            embed.add_field(name='Time limit', value='2.5 minutes per player (up to 10 minutes for four players).', inline=False)
+            embed.add_field(name='Fight tip', value='Power attacks generally deal heavy damage; switch to Bite when it can finish the boss. Stab is usually not recommended. Random events can heal the dragon, boost its damage, put it to sleep or trigger phase 2.', inline=False)
+        else:
+            advanced = {
+                10: ('Set player HP; Edgy equipment charging and teamwork strategy.', 'Boss HP: 0.01; boss AT: 10; time limit: 6 minutes.'),
+                11: ('Solo dungeon unlocked after 1 Time Travel. Based on movement, HP and luck.', 'Boss HP: 1,000; time limit: 12 minutes.'),
+                12: ('Solo dungeon unlocked after 3 Time Travels. Based on movement, HP and collecting 10 orbs.', 'Boss HP not provided; time limit: 16 minutes.'),
+                13: ('Solo dungeon unlocked after 5 Time Travels. Puzzle-based with EPIC RPG trivia.', 'Boss HP not provided; time limit: 18 minutes.'),
+                14: ('Solo dungeon unlocked after 10 Time Travels. Movement-based fight.', 'Two dragons, 2 × 1,000 HP; time limit: 16 minutes.'),
+                15: ('Solo dungeon unlocked after 25 Time Travels. D15.1 uses movement and one of each basic pet; D15.2 uses movement and healing the TIME Dragon. D15.1 leaves the dragon at 0.1 HP and does not award the kill achievement.', 'D15.1: 18 minutes. D15.2: 18 minutes plus a further 18 minutes. Some HP figures were unclear in the supplied guide.')
+            }
+            strategy, stats = advanced[number]
+            embed.add_field(name='Strategy / unlock', value=strategy, inline=False)
+            embed.add_field(name='Boss information', value=stats, inline=False)
+        embed.set_footer(text='Use the menu to jump to a dungeon, or Previous / Next to browse.')
         return embed
 
     @app_commands.command(name="dungeon-guide", description="Show requirements, boss stats, rewards and strategy for a dungeon.")
     async def dungeon_guide(self, interaction: discord.Interaction, dungeon: app_commands.Range[int, 1, 15]):
         if dungeon <= 9:
-            await interaction.response.send_message(embed=self.build_dungeon_embed(dungeon), ephemeral=True)
+            await interaction.response.send_message(embed=self.build_dungeon_embed(dungeon), view=DungeonGuideView(self, dungeon), ephemeral=True)
             return
         extra = {
             10: ("EDGY Dragon", "Set player HP; Edgy equipment charging and teamwork strategy.", "0.01 HP; boss AT 10; 6 minutes."),
@@ -171,22 +224,12 @@ class Core(commands.Cog):
             if embed is None:
                 await ctx.send("Choose a dungeon from 1 to 15.")
             else:
-                await ctx.send(embed=embed)
+                await ctx.send(embed=embed, view=DungeonGuideView(self, dungeon))
             return
         if dungeon > 15:
             await ctx.send("Choose a dungeon from 1 to 15.")
             return
-        extra = {
-            10: ("EDGY Dragon", "Set player HP; Edgy equipment charging and teamwork strategy.", "0.01 HP; boss AT 10; 6 minutes."),
-            11: ("ULTRA-EDGY Dragon", "First solo dungeon after 1 Time Travel. Movement, HP and luck.", "1,000 HP; 12 minutes."),
-            12: ("OMEGA Dragon", "Second solo dungeon after 3 Time Travels. Movement, HP and 10 orbs.", "HP unspecified; 16 minutes."),
-            13: ("ULTRA-OMEGA Dragon", "Third solo dungeon after 5 Time Travels. Puzzle and EPIC RPG trivia.", "HP unspecified; 18 minutes."),
-            14: ("GODLY Dragon", "Fourth solo dungeon after 10 Time Travels. Movement-based.", "Two dragons, 2 × 1,000 HP; 16 minutes."),
-            15: ("TIME Dragon (D15.1 and D15.2)", "Fifth solo dungeon after 25 Time Travels. D15.1 uses movement and one of each basic pet; D15.2 uses movement and healing. D15.1 leaves the dragon at 0.1 HP and does not award the kill achievement.", "18 minutes for each part; D15.2 may take a further 18 minutes."),
-        }[dungeon]
-        embed = discord.Embed(title=f"Dungeon Guide — D{dungeon}: {extra[0]}", description=extra[1], color=discord.Color.dark_purple())
-        embed.add_field(name="Boss and time information", value=extra[2], inline=False)
-        await ctx.send(embed=embed)
+        await ctx.send(embed=self.build_dungeon_embed(dungeon), view=DungeonGuideView(self, dungeon))
 
     # Classic text commands: default prefix is E (for example, Ehelp and Ecd).
     @commands.command(name='help')
