@@ -333,7 +333,7 @@ class Core(commands.Cog):
             title='⚔ Epic RPG Companion — Command Help',
             description=(
                 f'**Your prefix:** `{p}`\n'
-                f'Commands have no space after the prefix: `{p}help`, `{p}cd`.\n'
+                f'You can use commands with or without a space after the prefix: `{p}help` or `{p} help`, `{p}cd` or `{p} cd`.\\n'
                 'Here is the full list of currently available prefix commands.'
             ),
             color=discord.Color.blurple()
@@ -349,8 +349,8 @@ class Core(commands.Cog):
         embed.add_field(
             name='🐉 Dungeon Guide',
             value=(
-                f'`{p}dungeon guide` — Open the Dungeon Guide at Dungeon 1.\n'
-                f'`{p}dungeon guide 5` — Open the guide at a chosen dungeon (1–15).\n'
+                f'`{p}dungeon guide` or `{p} dungeon guide` — Open Dungeon 1.\\n'
+                f'`{p}dungeon guide 5` or `{p} dungeon guide 5` — Open a chosen dungeon (1–15).\\n'
                 f'Use the buttons and menu to browse all 15 dungeons.'
             ),
             inline=False
