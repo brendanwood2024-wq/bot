@@ -1,6 +1,11 @@
 import asyncpg
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS guild_settings (
+  guild_id BIGINT PRIMARY KEY,
+  prefix TEXT NOT NULL DEFAULT 'E',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 CREATE TABLE IF NOT EXISTS profiles (
   user_id BIGINT NOT NULL,
   guild_id BIGINT NOT NULL,
