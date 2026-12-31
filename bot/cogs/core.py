@@ -117,27 +117,83 @@ class Core(commands.Cog):
             ephemeral=True
         )
 
-    @app_commands.command(name="dungeon", description="Review your dungeon preparation.")
-    async def dungeon(self, interaction: discord.Interaction):
-        row = await self.bot.db.pool.fetchrow(
-            "SELECT level,strength,defense FROM profiles WHERE user_id=$1 AND guild_id=$2",
-            interaction.user.id, interaction.guild_id
-        )
-        if row is None:
-            await interaction.response.send_message("Set your stats with /profile set first.", ephemeral=True)
+    DUNGEON_DATA = {
+        1: ("Ancient Dragon", 5000, "10,000–45,000", 50, 37, "Bite 100% / 120% AT; Stab 70% / 200% AT; Power 40% / 400% AT", "Wooden Sword; Fish Armor", "Level 5; AT 9; DEF 14; Life 120; Carry DEF 30"),
+        2: ("The Too Ancient Dragon", 25000, "30,000–50,000", 225, 71, "Bite 100% / 120% AT; Stab 70% / 200% AT; Power 40% / 400% AT; Epic Punch 5% / 4000% AT", "Fish Sword [Epic]; Wolf Armor [Epic]", "Level 10; AT 37; DEF 48; Life 145; Carry DEF 50"),
+        3: ("The Ancientest Dragon", 60000, "50,000–70,000", 425, 109, "Bite 100% / 120% AT; Stab 70% / 200% AT; Power 40% / 400% AT; Epic Punch 5% / 4000% AT", "Zombie Sword [Epic]; Epic Armor [Epic]", "Level 15; AT 93; DEF 91; Life 170; Carry DEF 85"),
+        4: ("The just purple Dragon", 150000, "75,000–110,000", 625, 143, "Bite 100% / 120% AT; Stab 70% / 200% AT; Power 40% / 400% AT; Healing Spell 90% / 20% HP", "Zombie Sword [Epic]; Epic Armor [Hyper]", "Level 20; AT 101; DEF 105; Life 195; Carry DEF 125"),
+        5: ("The huh idk Dragon", 350000, "90,000–150,000", 1500, 179, "Bite 100% / 120% AT; Stab 70% / 200% AT; Power 40% / 400% AT; Healing Spell 90% / 20% HP", "Ruby Sword [Ultimate]; Epic Armor [Ultimate]", "Level 30; AT 167; DEF 130; Life 245; Life Boost 50; Carry DEF 169"),
+        6: ("The xd Dragon", 600000, "120,000–190,000", 2500, 215, "Bite 100% / 120% AT; Stab 70% / 200% AT; Power 40% / 400% AT; Healing Spell 90% / 20% HP", "Coin Sword [Hyper]; Coin Armor [Ultimate]", "Level 30; AT 214; DEF 176; Life 245; Life Boost 50; Carry DEF 210"),
+        7: ("The 4nC13nT Dragon", 1000000, "140,000–220,000", 4000, 253, "Bite 100% / 120% AT; Stab 70% / 200% AT; Power 40% / 400% AT; Dodge 50% / 150% AT", "Coin Sword [Hyper]; Coin Armor [Perfect]; Cooking 5 Orange", "Level 40; AT 257; DEF 234; Life 295; Carry DEF 240"),
+        8: ("The Meme Dragon", 1500000, "170,000–270,000", 6000, 286, "Bite 100% / 120% AT; Stab 70% / 200% AT; Power 40% / 400% AT; Dodge 50% / 150% AT", "Coin Sword [Hyper]; Coin Armor [Perfect]", "Level 55; AT 282; DEF 262; Life 370; Life Boost 50; Carry DEF 275"),
+        9: ("The OwO Dragon", 2500000, "210,000–310,000", 15000, 283, "Bite 100% / 120% AT; Stab 70% / 200% AT; Power 40% / 400% AT; Dodge 50% / 150% AT", "Coin Sword [Hyper]; Edgy Armor [Hyper]", "Level 55; AT 282; DEF 459; Life 370; Carry DEF 330"),
+    }
+
+    def build_dungeon_embed(self, number: int):
+        if number not in self.DUNGEON_DATA:
+            return None
+        name, key, reward, hp, boss_at, commands_text, gear, stats = self.DUNGEON_DATA[number]
+        embed = discord.Embed(title=f"Dungeon Guide — D{number}: {name}", color=discord.Color.dark_purple())
+        embed.add_field(name="Entry key", value=f"{key:,} coins", inline=True)
+        embed.add_field(name="Reward", value=f"{reward} coins", inline=True)
+        embed.add_field(name="Boss", value=f"{hp:,} HP per player\nBoss AT: {boss_at}", inline=True)
+        embed.add_field(name="Fight commands", value=commands_text, inline=False)
+        embed.add_field(name="Recommended gear", value=gear, inline=False)
+        embed.add_field(name="Recommended stats", value=stats, inline=False)
+        embed.add_field(name="Time limit", value="2.5 minutes per player (up to 10 minutes for four players).", inline=False)
+        embed.set_footer(text="Guide data supplied by the server owner. Verify in-game before spending coins.")
+        return embed
+
+    @app_commands.command(name="dungeon-guide", description="Show requirements, boss stats, rewards and strategy for a dungeon.")
+    async def dungeon_guide(self, interaction: discord.Interaction, dungeon: app_commands.Range[int, 1, 15]):
+        if dungeon <= 9:
+            await interaction.response.send_message(embed=self.build_dungeon_embed(dungeon), ephemeral=True)
             return
-        await interaction.response.send_message(
-            f"Saved stats: level {row['level']}, strength {row['strength']}, defense {row['defense']}. "
-            "Dungeon-specific recommendations need verified requirements plus equipment and party details.",
-            ephemeral=True
-        )
+        extra = {
+            10: ("EDGY Dragon", "Set player HP; Edgy equipment charging and teamwork strategy.", "0.01 HP; boss AT 10; 6 minutes."),
+            11: ("ULTRA-EDGY Dragon", "First solo dungeon; available after 1 Time Travel. Movement, HP and luck.", "1,000 HP; 12 minutes."),
+            12: ("OMEGA Dragon", "Second solo dungeon; available after 3 Time Travels. Movement, HP and collecting 10 orbs.", "Boss HP not specified in supplied guide; 16 minutes."),
+            13: ("ULTRA-OMEGA Dragon", "Third solo dungeon; available after 5 Time Travels. Puzzle and EPIC RPG trivia.", "Boss HP not specified; 18 minutes."),
+            14: ("GODLY Dragon", "Fourth solo dungeon; available after 10 Time Travels. Movement-based.", "Two dragons, 2 × 1,000 HP; 16 minutes."),
+            15: ("TIME Dragon (D15.1 and D15.2)", "Fifth solo dungeon; available after 25 Time Travels. D15.1 uses movement and one of each basic pet; D15.2 uses movement and healing the TIME Dragon. D15.1 leaves the dragon at 0.1 HP and does not award the kill achievement.", "D15.1: 18 minutes. D15.2: 18 minutes plus 18 minutes. HP details are incomplete in the supplied guide."),
+        }[dungeon]
+        name, strategy, stats = extra
+        embed = discord.Embed(title=f"Dungeon Guide — D{dungeon}: {name}", description=strategy, color=discord.Color.dark_purple())
+        embed.add_field(name="Boss and time information", value=stats, inline=False)
+        embed.add_field(name="Unlock", value="Time Travel requirement shown above.", inline=False)
+        embed.set_footer(text="Some advanced-dungeon figures were incomplete in the supplied guide; no missing values have been guessed.")
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+
+    @commands.command(name="dungeon", aliases=["dguide"])
+    async def text_dungeon_guide(self, ctx, dungeon: int = 1):
+        if dungeon <= 9:
+            embed = self.build_dungeon_embed(dungeon)
+            if embed is None:
+                await ctx.send("Choose a dungeon from 1 to 15.")
+            else:
+                await ctx.send(embed=embed)
+            return
+        if dungeon > 15:
+            await ctx.send("Choose a dungeon from 1 to 15.")
+            return
+        extra = {
+            10: ("EDGY Dragon", "Set player HP; Edgy equipment charging and teamwork strategy.", "0.01 HP; boss AT 10; 6 minutes."),
+            11: ("ULTRA-EDGY Dragon", "First solo dungeon after 1 Time Travel. Movement, HP and luck.", "1,000 HP; 12 minutes."),
+            12: ("OMEGA Dragon", "Second solo dungeon after 3 Time Travels. Movement, HP and 10 orbs.", "HP unspecified; 16 minutes."),
+            13: ("ULTRA-OMEGA Dragon", "Third solo dungeon after 5 Time Travels. Puzzle and EPIC RPG trivia.", "HP unspecified; 18 minutes."),
+            14: ("GODLY Dragon", "Fourth solo dungeon after 10 Time Travels. Movement-based.", "Two dragons, 2 × 1,000 HP; 16 minutes."),
+            15: ("TIME Dragon (D15.1 and D15.2)", "Fifth solo dungeon after 25 Time Travels. D15.1 uses movement and one of each basic pet; D15.2 uses movement and healing. D15.1 leaves the dragon at 0.1 HP and does not award the kill achievement.", "18 minutes for each part; D15.2 may take a further 18 minutes."),
+        }[dungeon]
+        embed = discord.Embed(title=f"Dungeon Guide — D{dungeon}: {extra[0]}", description=extra[1], color=discord.Color.dark_purple())
+        embed.add_field(name="Boss and time information", value=extra[2], inline=False)
+        await ctx.send(embed=embed)
 
     # Classic text commands: default prefix is E (for example, Ehelp and Ecd).
     @commands.command(name='help')
     async def text_help(self, ctx):
         embed = discord.Embed(title='⚔ Epic RPG Companion — Help', description=f'Your server prefix is {ctx.prefix}. Commands work without a space, e.g. {ctx.prefix}help.', color=discord.Color.blurple())
         embed.add_field(name='General', value='help — Show this menu\nprefix <new> — Change the server prefix (Manage Server)', inline=False)
-        embed.add_field(name='Player', value='profile — View saved stats\ntraining — Review training info\ndungeon — Review dungeon prep', inline=False)
+        embed.add_field(name='Player', value='profile — View saved stats\ntraining — Review training info\ndungeon <1-15> — Open Dungeon Guide', inline=False)
         embed.add_field(name='Tracking', value='cd — List tracked cooldowns\nremind <minutes> <activity> — Set a reminder\ncards — List saved card counts', inline=False)
         embed.set_footer(text='Slash commands are also available. Automatic Epic RPG message detection is still under development.')
         await ctx.send(embed=embed)
@@ -185,15 +241,7 @@ class Core(commands.Cog):
             return
         await ctx.send(f"Saved stats: level {row['level']}, strength {row['strength']}, defense {row['defense']}. Accurate training priorities are still being implemented from verified Epic RPG guide data.")
 
-    @commands.command(name='dungeon')
-    async def text_dungeon(self, ctx):
-        row = await self.bot.db.pool.fetchrow('SELECT level,strength,defense FROM profiles WHERE user_id=$1 AND guild_id=$2', ctx.author.id, ctx.guild.id)
-        if row is None:
-            await ctx.send('Set your stats first with /profile set.')
-            return
-        await ctx.send(f"Saved stats: level {row['level']}, strength {row['strength']}, defense {row['defense']}. Dungeon-specific recommendations are still being implemented.")
-
-    @commands.command(name='prefix')
+        @commands.command(name='prefix')
     @commands.guild_only()
     @commands.has_guild_permissions(manage_guild=True)
     async def set_prefix(self, ctx, new_prefix: str):
