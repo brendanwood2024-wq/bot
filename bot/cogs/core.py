@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+import re
 
 import discord
 from discord import app_commands
@@ -47,6 +48,7 @@ class Core(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
         self._live_tip_times = {}
+        self._last_cd_request = {}
 
     @staticmethod
     def _epic_message_text(message):
@@ -60,7 +62,7 @@ class Core(commands.Cog):
                 label = getattr(component, "label", None)
                 if label:
                     parts.append(label)
-        return "\\n".join(parts).strip()
+        return "\n".join(parts).strip()
 
     def _live_suggestion(self, text):
         lower = text.casefold()
@@ -128,21 +130,132 @@ class Core(commands.Cog):
 
         return None
 
+    COOLDOWN_LABELS = {
+        "hunt": ("hunt",),
+        "adventure": ("adventure", "adv"),
+        "quest": ("quest",),
+        "fishing": ("fishing", "fish"),
+        "chopping": ("chopping", "chop"),
+        "pickup": ("pickup",),
+        "mining": ("mining", "mine"),
+        "farm": ("farm",),
+        "training": ("training",),
+        "ultraining": ("ultraining",),
+        "duel": ("duel",),
+        "daily": ("daily",),
+        "weekly": ("weekly",),
+        "arena": ("arena",),
+        "miniboss": ("miniboss",),
+        "card hand": ("card hand", "cardhand"),
+        "lootbox": ("lootbox",),
+    }
+
+    @staticmethod
+    def _duration_seconds(value):
+        """Read explicit human durations or Discord absolute timestamps; never infer a default."""
+        timestamp = re.search(r"<t:(\\d+)(?::[tTdDfFR])?>", value)
+        if timestamp:
+            return max(0, int(timestamp.group(1)) - int(datetime.now(timezone.utc).timestamp()))
+        units = {
+            "d": 86400, "day": 86400, "days": 86400,
+            "h": 3600, "hr": 3600, "hrs": 3600, "hour": 3600, "hours": 3600,
+            "m": 60, "min": 60, "mins": 60, "minute": 60, "minutes": 60,
+            "s": 1, "sec": 1, "secs": 1, "second": 1, "seconds": 1,
+        }
+        matches = re.findall(r"(\\d+)\\s*(d|days?|h|hrs?|hours?|m|mins?|minutes?|s|secs?|seconds?)\\b", value.casefold())
+        if not matches:
+            return 0 if re.search(r"\\b(ready|available|no cooldown)\\b", value, re.I) else None
+        total = 0
+        for amount, unit in matches:
+            total += int(amount) * units[unit]
+        return total
+
+    def _parse_cooldown_lines(self, text):
+        parsed = {}
+        for line in text.splitlines():
+            normalized = line.casefold()
+            for activity, aliases in self.COOLDOWN_LABELS.items():
+                if activity in parsed:
+                    continue
+                if any(re.search(rf"(?<![a-z]){re.escape(alias)}(?![a-z])", normalized) for alias in aliases):
+                    seconds = self._duration_seconds(line)
+                    if seconds is not None:
+                        parsed[activity] = seconds
+        return parsed
+
+    async def _save_detected_cooldowns(self, message, user_id, text):
+        # Only parse messages that look like an actual cooldown/ready list.
+        if not re.search(r"cooldown|ready", text, re.I):
+            return 0
+        parsed = self._parse_cooldown_lines(text)
+        if not parsed:
+            return 0
+        now = datetime.now(timezone.utc)
+        saved = 0
+        async with self.bot.db.pool.acquire() as conn:
+            for activity, seconds in parsed.items():
+                ready_at = now + timedelta(seconds=seconds)
+                await conn.execute("""
+                    INSERT INTO cooldowns(user_id,guild_id,activity,ready_at)
+                    VALUES($1,$2,$3,$4)
+                    ON CONFLICT(user_id,guild_id,activity) DO UPDATE
+                    SET ready_at=EXCLUDED.ready_at, updated_at=NOW()
+                """, user_id, message.guild.id, activity, ready_at)
+                # Notifications are scheduled automatically from the detected timer.
+                if seconds > 0:
+                    updated = await conn.execute("""
+                        UPDATE reminders SET due_at=$4, channel_id=$3
+                        WHERE user_id=$1 AND guild_id=$2 AND activity=$5 AND sent_at IS NULL
+                    """, user_id, message.guild.id, message.channel.id, ready_at, activity)
+                    if updated.endswith(" 0"):
+                        await conn.execute("""
+                            INSERT INTO reminders(user_id,guild_id,channel_id,activity,due_at)
+                            VALUES($1,$2,$3,$4,$5)
+                        """, user_id, message.guild.id, message.channel.id, activity, ready_at)
+                saved += 1
+        return saved
+
     @commands.Cog.listener()
     async def on_message(self, message):
-        # Only analyze the official EPIC RPG bot; never analyze our own messages.
-        if message.author.id != self.EPIC_RPG_BOT_ID or message.guild is None:
+        if message.guild is None:
+            return
+        now = datetime.now(timezone.utc)
+
+        # Remember who requested EPIC RPG's cooldown list, so its reply can be tied to that player.
+        if not message.author.bot:
+            command_text = (message.content or "").casefold().strip()
+            if re.match(r"^(?:/|rpg\\s+)(?:cd|cooldowns|ready)\\b", command_text):
+                self._last_cd_request[(message.guild.id, message.channel.id)] = (message.author.id, now)
+            return
+
+        # Only inspect the official EPIC RPG bot; ignore all other bots and ourselves.
+        if message.author.id != self.EPIC_RPG_BOT_ID:
             return
         if message.channel.permissions_for(message.guild.me).send_messages is False:
             return
 
         text = self._epic_message_text(message)
+        interaction_meta = getattr(message, "interaction_metadata", None)
+        invoking_user = getattr(getattr(interaction_meta, "user", None), "id", None)
+        if invoking_user is None:
+            pending = self._last_cd_request.get((message.guild.id, message.channel.id))
+            if pending and (now - pending[1]).total_seconds() <= 45:
+                invoking_user = pending[0]
+        if invoking_user is not None:
+            count = await self._save_detected_cooldowns(message, invoking_user, text)
+            if count:
+                await message.reply(
+                    f"⏱️ **Cooldowns synced!** I read {count} timer(s) from this EPIC RPG cooldown list. "
+                    "I'll update them the next time you check cooldowns and notify you when they're ready.",
+                    mention_author=False,
+                    allowed_mentions=discord.AllowedMentions.none()
+                )
+
         suggestion = self._live_suggestion(text)
         if not suggestion:
             return
 
         # Avoid flooding busy channels when EPIC RPG sends several updates rapidly.
-        now = datetime.now(timezone.utc)
         key = (message.guild.id, message.channel.id)
         previous = self._live_tip_times.get(key)
         if previous and (now - previous).total_seconds() < 8:
@@ -365,14 +478,14 @@ class Core(commands.Cog):
             ),
             inline=False
         )
-        embed.set_footer(text='These are the currently implemented prefix commands. Automatic Epic RPG message detection is not available yet.')
+        embed.set_footer(text='Cooldowns sync automatically when you use EPIC RPG /cd. No manual reminder setup required.')
         await ctx.send(embed=embed)
 
     @commands.command(name='cd', aliases=['cooldowns'])
     async def text_cooldowns(self, ctx):
         rows = await self.bot.db.pool.fetch('SELECT activity, ready_at FROM cooldowns WHERE user_id=$1 AND guild_id=$2 ORDER BY ready_at', ctx.author.id, ctx.guild.id)
         if not rows:
-            await ctx.send('You have no tracked cooldowns yet. Use /cooldown set to add one.')
+            await ctx.send('No cooldowns synced yet. Run EPIC RPG `/cd` (or `/cooldowns`) in this channel and I will read the timers automatically.')
             return
         now = datetime.now(timezone.utc)
         lines = [f"**{row['activity']}** — " + ('Ready' if row['ready_at'] <= now else f"<t:{int(row['ready_at'].timestamp())}:R>") for row in rows]
