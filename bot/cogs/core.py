@@ -220,36 +220,6 @@ class Core(commands.Cog):
             return
         await ctx.send(embed=self.build_dungeon_embed(dungeon), view=DungeonGuideView(self, dungeon))
 
-    @app_commands.command(name="help", description="Show the Epic RPG Companion command guide.")
-    async def slash_help(self, interaction: discord.Interaction):
-        embed = discord.Embed(
-            title="⚔ Epic RPG Companion — Help",
-            description="Here are the commands available in this server.",
-            color=discord.Color.blurple()
-        )
-        embed.add_field(
-            name="General",
-            value="/help or Ehelp — Show this menu\nEprefix <new> — Change the server prefix (Manage Server)",
-            inline=False
-        )
-        embed.add_field(
-            name="Player",
-            value="/profile view — View saved stats\n/profile set — Save your stats\n/training or Etraining — Review training info",
-            inline=False
-        )
-        embed.add_field(
-            name="Dungeon Guide",
-            value="/dungeon-guide — Open the button-based guide\nEdungeon — Open Dungeon 1\nEdungeon <1-15> — Open a selected dungeon",
-            inline=False
-        )
-        embed.add_field(
-            name="Tracking",
-            value="/cooldowns or Ecd — List tracked cooldowns\n/cooldown set — Track a cooldown\n/remind or Eremind — Set a reminder\n/card-set / Ecards — Save or view card counts",
-            inline=False
-        )
-        embed.set_footer(text="Automatic Epic RPG message detection is still under development.")
-        await interaction.response.send_message(embed=embed, ephemeral=True)
-
     # Classic text commands: default prefix is E (for example, Ehelp and Ecd).
     @commands.command(name='help')
     async def text_help(self, ctx):
@@ -257,7 +227,7 @@ class Core(commands.Cog):
         embed.add_field(name='General', value='help — Show this menu\nprefix <new> — Change the server prefix (Manage Server)', inline=False)
         embed.add_field(name='Player', value='profile — View saved stats\ntraining — Review training info\ndungeon <1-15> — Open Dungeon Guide', inline=False)
         embed.add_field(name='Tracking', value='cd — List tracked cooldowns\nremind <minutes> <activity> — Set a reminder\ncards — List saved card counts', inline=False)
-        embed.set_footer(text='Slash commands are also available. Automatic Epic RPG message detection is still under development.')
+        embed.set_footer(text='Use prefix commands. Automatic Epic RPG message detection is still under development.')
         await ctx.send(embed=embed)
 
     @commands.command(name='cd', aliases=['cooldowns'])
