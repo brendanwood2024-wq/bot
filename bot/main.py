@@ -17,7 +17,7 @@ async def get_prefix(bot, message):
         saved = await bot.db.pool.fetchval('SELECT prefix FROM guild_settings WHERE guild_id=$1', message.guild.id)
         if saved:
             prefix = saved
-    return commands.when_mentioned_or(prefix)(bot, message)
+    # Accept both compact commands (chelp) and spaced commands (c help).\n    return commands.when_mentioned_or(f'{prefix} ', prefix)(bot, message)
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 log = logging.getLogger("epic-rpg-companion")
 
