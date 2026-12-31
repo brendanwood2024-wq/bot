@@ -11,13 +11,14 @@ class DungeonGuideView(discord.ui.View):
         super().__init__(timeout=300)
         self.cog = cog
         self.current = current
-        self.add_item(DungeonPicker(self))
+        self.picker = DungeonPicker(self)
+        self.add_item(self.picker)
         self.previous.disabled = current == 1
         self.next.disabled = current == 15
 
     async def show(self, interaction, number):
         self.current = number
-        self.children[0].options = [discord.SelectOption(label=f'Dungeon {n}', value=str(n), description=self.cog.dungeon_label(n)[:100], default=(n == number)) for n in range(1, 16)]
+        self.picker.options = [discord.SelectOption(label=f'Dungeon {n}', value=str(n), description=self.cog.dungeon_label(n)[:100], default=(n == number)) for n in range(1, 16)]
         self.previous.disabled = number == 1
         self.next.disabled = number == 15
         await interaction.response.edit_message(embed=self.cog.build_dungeon_embed(number), view=self)
@@ -194,28 +195,16 @@ class Core(commands.Cog):
             strategy, stats = advanced[number]
             embed.add_field(name='Strategy / unlock', value=strategy, inline=False)
             embed.add_field(name='Boss information', value=stats, inline=False)
-        embed.set_footer(text='Use the menu to jump to a dungeon, or Previous / Next to browse.')
+        embed.set_footer(text='Use ◀ Previous / Next ▶ or the dungeon menu to browse all 15 dungeon entries.')
         return embed
 
-    @app_commands.command(name="dungeon-guide", description="Show requirements, boss stats, rewards and strategy for a dungeon.")
-    async def dungeon_guide(self, interaction: discord.Interaction, dungeon: app_commands.Range[int, 1, 15]):
-        if dungeon <= 9:
-            await interaction.response.send_message(embed=self.build_dungeon_embed(dungeon), view=DungeonGuideView(self, dungeon), ephemeral=True)
-            return
-        extra = {
-            10: ("EDGY Dragon", "Set player HP; Edgy equipment charging and teamwork strategy.", "0.01 HP; boss AT 10; 6 minutes."),
-            11: ("ULTRA-EDGY Dragon", "First solo dungeon; available after 1 Time Travel. Movement, HP and luck.", "1,000 HP; 12 minutes."),
-            12: ("OMEGA Dragon", "Second solo dungeon; available after 3 Time Travels. Movement, HP and collecting 10 orbs.", "Boss HP not specified in supplied guide; 16 minutes."),
-            13: ("ULTRA-OMEGA Dragon", "Third solo dungeon; available after 5 Time Travels. Puzzle and EPIC RPG trivia.", "Boss HP not specified; 18 minutes."),
-            14: ("GODLY Dragon", "Fourth solo dungeon; available after 10 Time Travels. Movement-based.", "Two dragons, 2 × 1,000 HP; 16 minutes."),
-            15: ("TIME Dragon (D15.1 and D15.2)", "Fifth solo dungeon; available after 25 Time Travels. D15.1 uses movement and one of each basic pet; D15.2 uses movement and healing the TIME Dragon. D15.1 leaves the dragon at 0.1 HP and does not award the kill achievement.", "D15.1: 18 minutes. D15.2: 18 minutes plus 18 minutes. HP details are incomplete in the supplied guide."),
-        }[dungeon]
-        name, strategy, stats = extra
-        embed = discord.Embed(title=f"Dungeon Guide — D{dungeon}: {name}", description=strategy, color=discord.Color.dark_purple())
-        embed.add_field(name="Boss and time information", value=stats, inline=False)
-        embed.add_field(name="Unlock", value="Time Travel requirement shown above.", inline=False)
-        embed.set_footer(text="Some advanced-dungeon figures were incomplete in the supplied guide; no missing values have been guessed.")
-        await interaction.response.send_message(embed=embed, ephemeral=True)
+    @app_commands.command(name="dungeon-guide", description="Browse the complete Dungeon Guide with buttons.")
+    async def dungeon_guide(self, interaction: discord.Interaction, dungeon: app_commands.Range[int, 1, 15] = 1):
+        await interaction.response.send_message(
+            embed=self.build_dungeon_embed(dungeon),
+            view=DungeonGuideView(self, dungeon),
+            ephemeral=True
+        )
 
     @commands.command(name="dungeon", aliases=["dguide"])
     async def text_dungeon_guide(self, ctx, dungeon: int = 1):
@@ -284,7 +273,7 @@ class Core(commands.Cog):
             return
         await ctx.send(f"Saved stats: level {row['level']}, strength {row['strength']}, defense {row['defense']}. Accurate training priorities are still being implemented from verified Epic RPG guide data.")
 
-        @commands.command(name='prefix')
+    @commands.command(name='prefix')
     @commands.guild_only()
     @commands.has_guild_permissions(manage_guild=True)
     async def set_prefix(self, ctx, new_prefix: str):
