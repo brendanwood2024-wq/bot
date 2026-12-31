@@ -10,13 +10,22 @@ from bot.db import Database
 from bot.services.reminders import reminder_loop
 
 load_dotenv()
+
+async def get_prefix(bot, message):
+    prefix = 'E'
+    if message.guild and bot.db.pool:
+        saved = await bot.db.pool.fetchval('SELECT prefix FROM guild_settings WHERE guild_id=$1', message.guild.id)
+        if saved:
+            prefix = saved
+    return commands.when_mentioned_or(prefix)(bot, message)
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 log = logging.getLogger("epic-rpg-companion")
 
 class CompanionBot(commands.Bot):
     def __init__(self):
         intents = discord.Intents.default()
-        super().__init__(command_prefix="!", intents=intents)
+        intents.message_content = True
+        super().__init__(command_prefix=get_prefix, intents=intents, case_insensitive=True)
         self.db = Database(os.environ["DATABASE_URL"])
         self.reminder_task = None
 
