@@ -42,8 +42,114 @@ class DungeonPicker(discord.ui.Select):
         await self.parent_view.show(interaction, int(self.values[0]))
 
 class Core(commands.Cog):
+    EPIC_RPG_BOT_ID = 555955826880413696
+
     def __init__(self, bot):
         self.bot = bot
+        self._live_tip_times = {}
+
+    @staticmethod
+    def _epic_message_text(message):
+        parts = [message.content or ""]
+        for embed in message.embeds:
+            parts.extend([embed.title or "", embed.description or ""])
+            for field in embed.fields:
+                parts.extend([field.name or "", field.value or ""])
+        for row in message.components:
+            for component in getattr(row, "children", []):
+                label = getattr(component, "label", None)
+                if label:
+                    parts.append(label)
+        return "\\n".join(parts).strip()
+
+    def _live_suggestion(self, text):
+        lower = text.casefold()
+        if not lower:
+            return None
+
+        # Card Hand: the user supplied the rules and exact reward calculations.
+        if any(term in lower for term in ("card hand", "cardhand", "royal flush", "ace gala",
+                                          "ace extravaganza", "straight flush", "unbreakable fortress")):
+            return (
+                "🃏 **Card Hand detected**\n"
+                "Check the strongest hand you can still make before discarding. Keep cards that "
+                "complete a higher-ranked hand, and remember: owned cards affect the payout "
+                "through the owned-card multiplier. I can calculate the exact reward when the "
+                "final five cards and ownership are known."
+            )
+
+        # Dungeon combat advice follows the supplied D1–D9 command mechanics.
+        if any(term in lower for term in ("dungeon", "dragon", "boss hp", "bite", "epic punch",
+                                          "healing spell", "time dragon")):
+            return (
+                "🐉 **Dungeon activity detected**\n"
+                "For the standard dragon fights: **Power** has the biggest hit (400% AT) but "
+                "only 40% success; **Bite** is reliable (100% success, 120% AT) and is a safer "
+                "finisher when the boss is nearly defeated. Use a healing option when your HP "
+                "needs it. I won't guess a move if the message doesn't show the current fight state."
+            )
+
+        if "adventure" in lower:
+            return (
+                "⚔️ **Adventure detected**\n"
+                "Adventure fights are tougher than hunts. Check your HP and equipment before "
+                "starting another one; heal first if you're low. I'll give more specific advice "
+                "when the game message exposes the enemy or available choices."
+            )
+
+        if "hunt" in lower or any(term in lower for term in ("you defeated", "you fought", "monster")):
+            return (
+                "🗡️ **Hunt/result detected**\n"
+                "Your hunt result came through. Check the cooldown before trying again, and "
+                "keep your HP healthy before moving to harder fights."
+            )
+
+        if "quest" in lower:
+            return (
+                "📜 **Quest detected**\n"
+                "Check the objective and reward shown by EPIC RPG before choosing. If the message "
+                "contains multiple choices, I'll surface the available options rather than guess "
+                "which one is best."
+            )
+
+        if any(term in lower for term in ("fishing", "fish", "chop", "mining", "mine", "pickup", "work")):
+            return (
+                "🧰 **Gathering activity detected**\n"
+                "Your gathering result came through. Check the activity cooldown and keep track "
+                "of the materials you receive for crafting and progression."
+            )
+
+        if "arena" in lower or "miniboss" in lower:
+            return (
+                "🏟️ **Event detected**\n"
+                "Check the event prompt and remaining time before responding. I won't submit "
+                "game actions for you."
+            )
+
+        return None
+
+    @commands.Cog.listener()
+    async def on_message(self, message):
+        # Only analyze the official EPIC RPG bot; never analyze our own messages.
+        if message.author.id != self.EPIC_RPG_BOT_ID or message.guild is None:
+            return
+        if message.channel.permissions_for(message.guild.me).send_messages is False:
+            return
+
+        text = self._epic_message_text(message)
+        suggestion = self._live_suggestion(text)
+        if not suggestion:
+            return
+
+        # Avoid flooding busy channels when EPIC RPG sends several updates rapidly.
+        now = datetime.now(timezone.utc)
+        key = (message.guild.id, message.channel.id)
+        previous = self._live_tip_times.get(key)
+        if previous and (now - previous).total_seconds() < 8:
+            return
+        self._live_tip_times[key] = now
+        await message.reply(suggestion, mention_author=False, allowed_mentions=discord.AllowedMentions.none())
+
 
     @app_commands.command(name="ping", description="Check whether the companion bot is online.")
     async def ping(self, interaction: discord.Interaction):
