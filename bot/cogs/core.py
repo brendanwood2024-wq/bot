@@ -213,6 +213,12 @@ class Core(commands.Cog):
                             INSERT INTO reminders(user_id,guild_id,channel_id,activity,due_at)
                             VALUES($1,$2,$3,$4,$5)
                         """, user_id, message.guild.id, message.channel.id, activity, ready_at)
+                else:
+                    # A fresh cooldown list says this activity is already ready; cancel stale alerts.
+                    await conn.execute("""
+                        UPDATE reminders SET sent_at=NOW()
+                        WHERE user_id=$1 AND guild_id=$2 AND activity=$3 AND sent_at IS NULL
+                    """, user_id, message.guild.id, activity)
                 saved += 1
         return saved
 
