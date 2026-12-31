@@ -223,11 +223,56 @@ class Core(commands.Cog):
     # Classic text commands: default prefix is E (for example, Ehelp and Ecd).
     @commands.command(name='help')
     async def text_help(self, ctx):
-        embed = discord.Embed(title='⚔ Epic RPG Companion — Help', description=f'Your server prefix is {ctx.prefix}. Commands work without a space, e.g. {ctx.prefix}help.', color=discord.Color.blurple())
-        embed.add_field(name='General', value='help — Show this menu\nprefix <new> — Change the server prefix (Manage Server)', inline=False)
-        embed.add_field(name='Player', value='profile — View saved stats\ntraining — Review training info\ndungeon <1-15> — Open Dungeon Guide', inline=False)
-        embed.add_field(name='Tracking', value='cd — List tracked cooldowns\nremind <minutes> <activity> — Set a reminder\ncards — List saved card counts', inline=False)
-        embed.set_footer(text='Use prefix commands. Automatic Epic RPG message detection is still under development.')
+        p = ctx.prefix
+        embed = discord.Embed(
+            title='⚔ Epic RPG Companion — Command Help',
+            description=(
+                f'**Your prefix:** `{p}`\n'
+                f'Commands have no space after the prefix: `{p}help`, `{p}cd`.\n'
+                'Here is the full list of currently available prefix commands.'
+            ),
+            color=discord.Color.blurple()
+        )
+        embed.add_field(
+            name='👤 Player',
+            value=(
+                f'`{p}profile` — View your saved level, strength and defense.\n'
+                f'`{p}training` — View your saved stats and training information.'
+            ),
+            inline=False
+        )
+        embed.add_field(
+            name='🐉 Dungeon Guide',
+            value=(
+                f'`{p}dungeon` — Open the guide at Dungeon 1.\n'
+                f'`{p}dungeon 5` — Open the guide at a chosen dungeon (1–15).\n'
+                f'`{p}dguide` — Alias for dungeon. Use the buttons and menu to browse.'
+            ),
+            inline=False
+        )
+        embed.add_field(
+            name='⏰ Cooldowns & Reminders',
+            value=(
+                f'`{p}cd` — View your tracked cooldowns.\n'
+                f'`{p}cooldowns` — Alias for cd.\n'
+                f'`{p}remind 30 Fishing` — Set a reminder in 30 minutes (1–10080 minutes).'
+            ),
+            inline=False
+        )
+        embed.add_field(
+            name='🃏 Cards',
+            value=f'`{p}cards` — View your saved card counts.',
+            inline=False
+        )
+        embed.add_field(
+            name='⚙️ Server Settings',
+            value=(
+                f'`{p}prefix !` — Change this server’s prefix to ! (Manage Server permission required).\n'
+                f'`{p}help` — Show this command list.'
+            ),
+            inline=False
+        )
+        embed.set_footer(text='These are the currently implemented prefix commands. Automatic Epic RPG message detection is not available yet.')
         await ctx.send(embed=embed)
 
     @commands.command(name='cd', aliases=['cooldowns'])
