@@ -302,6 +302,86 @@ class Core(commands.Cog):
         await self.bot.db.pool.execute('INSERT INTO reminders(user_id,guild_id,channel_id,activity,due_at) VALUES($1,$2,$3,$4,$5)', ctx.author.id, ctx.guild.id, ctx.channel.id, activity, due_at)
         await ctx.send(f'Reminder set for **{activity}** in {in_minutes} minutes.')
 
+    @commands.command(name='cardhelp', aliases=['card-help'])
+    async def text_card_help(self, ctx):
+        """Explain Epic RPG Card Hand rules, hand rewards, and reward multipliers."""
+        embed = discord.Embed(
+            title='🃏 Epic RPG Card Hand — Help',
+            description=(
+                '**Cooldown:** 1 day · **Deck:** standard 52-card deck\n'
+                'You start with 2 cards and play 3 rounds, ending with 5 cards. '
+                'Each round, select one current card to discard and replace with a random card, '
+                'or pass to keep your current cards. Either way, you receive one extra card. '
+                'Discarded cards cannot appear again during that game. Cards you do not own '
+                'may still be used in your hand.\n\n'
+                '**Owned cards:** Every owned card in your final hand counts toward the reward multiplier.'
+            ),
+            color=discord.Color.dark_teal()
+        )
+        embed.add_field(
+            name='🏆 Winning hands and base rewards (1/2)',
+            value=(
+                '**Ace Extravaganza** — Four Aces + Joker\n'
+                '10 Time Capsules · 5,000 Time Cookies · 1 Eternal Lootbox · 42 Round Cards\n\n'
+                '**Royal Hearted Flush** — 10-J-Q-K-A, all hearts\n'
+                '3 Time Capsules · 1,200 Time Cookies · 4 Godly Lootboxes · 30 Omega Lootboxes · 15 Round Cards\n\n'
+                '**Royal Flush** — 10-J-Q-K-A, same non-heart suit\n'
+                '1 Time Capsule · 800 Time Cookies · 2 Godly Lootboxes · 20 Omega Lootboxes · 10 Round Cards\n\n'
+                '**Ace Gala** — Four Aces + any fifth card\n'
+                '1 Time Capsule · 600 Time Cookies · 1 Godly Lootbox · 15 Omega Lootboxes · 5 Round Cards\n\n'
+                '**Straight Flush** — Five sequential cards, same suit (not 10-J-Q-K-A)\n'
+                '450 Time Cookies · 1 Godly Lootbox · 8 Omega Lootboxes · 5 Round Cards\n\n'
+                '**Four of a Kind** — Four same-rank cards except Aces + any fifth card\n'
+                '250 Time Cookies · 4 Omega Lootboxes · 14 Flasks · 3 Round Cards\n\n'
+                '**Full House** — Three of one rank + a pair of another rank\n'
+                '160 Time Cookies · 3 Omega Lootboxes · 12 Flasks · 3 Round Cards\n\n'
+                '**Game of Kings** — Pair of Kings + pair of Queens + any fifth different card\n'
+                '140 Time Cookies · 3 Omega Lootboxes · 10 Flasks · 2 Round Cards'
+            ),
+            inline=False
+        )
+        embed.add_field(
+            name='🏆 Winning hands and base rewards (2/2)',
+            value=(
+                '**Flush** — Five non-sequential cards of the same suit\n'
+                '120 Time Cookies · 2 Omega Lootboxes · 8 Flasks · 2 Round Cards\n\n'
+                '**Unbreakable Fortress** — A-2-3-4-5, at least two suits\n'
+                '90 Time Cookies · 210 Guild Rings · 6 Flasks · 1 Round Card\n\n'
+                '**Straight** — Five sequential cards except A-2-3-4-5, at least two suits\n'
+                '70 Time Cookies · 180 Guild Rings · 4 Flasks · 1 Round Card\n\n'
+                '**Three of a Kind** — Three same-rank cards + two other non-matching ranks\n'
+                '35 Time Cookies · 120 Guild Rings · 2 Flasks · 160 Arena Cookies\n\n'
+                '**Two Pairs** — Two different pairs (not Kings and Queens) + fifth non-matching card\n'
+                '25 Time Cookies · 80 Guild Rings · 100 Arena Cookies\n\n'
+                '**Pair** — One pair + three other non-matching ranks\n'
+                '10 Time Cookies · 25 Guild Rings · 30 Arena Cookies\n\n'
+                '**Random Cards** — Five different, non-sequential ranks, at least two suits\n'
+                '10 Arena Cookies\n\n'
+                '**Timeout** — Game timed out\n'
+                '5 Arena Cookies'
+            ),
+            inline=False
+        )
+        embed.add_field(
+            name='📈 Reward calculation',
+            value=(
+                '**Reward = Base amount × (0.15 + 0.17 × owned cards) × (1 + rank bonus)**\n'
+                'Owned cards means the number of cards in your final hand that you own. '
+                'Use a rank bonus only for hands that require matching ranks.\n\n'
+                '**Rank bonuses:** Ace 70% · King 65% · Queen 60% · Jack 55% · '
+                '10 50% · 9 45% · 8 40% · 7 35% · 6 30% · 5 25% · 4 20% · 3 15% · 2 10%.\n\n'
+                '**Two Pairs:** Average the bonuses for the two pair ranks.\n'
+                '**Full House:** (three-of-a-kind rank bonus × 2 + pair rank bonus) ÷ 3.\n\n'
+                '**Example — Two Pair, Queens and Sevens, 3 owned cards:** '
+                'Base × 0.66 × 1.475 = **97.35% of base**.\n'
+                '**Example — Full House, 777QQ, 3 owned cards:** '
+                'Base × 0.66 × 1.4333… = **about 94.6% of base**.'
+            ),
+            inline=False
+        )
+        embed.set_footer(text=f'Use {ctx.prefix}cardhelp or {ctx.prefix}card-help to show this guide.')
+        await ctx.send(embed=embed)
+
     @commands.command(name='cards')
     async def text_cards(self, ctx):
         rows = await self.bot.db.pool.fetch('SELECT card_name,count FROM cards WHERE user_id=$1 AND guild_id=$2 ORDER BY card_name', ctx.author.id, ctx.guild.id)
