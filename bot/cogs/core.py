@@ -312,16 +312,15 @@ class Core(commands.Cog):
             ephemeral=True
         )
 
-    @commands.command(name="dungeon", aliases=["dguide"])
+    @commands.group(name="dungeon", invoke_without_command=True)
+    async def text_dungeon(self, ctx):
+        """Open the Dungeon Guide at Dungeon 1."""
+        await ctx.send(embed=self.build_dungeon_embed(1), view=DungeonGuideView(self, 1))
+
+    @text_dungeon.command(name="guide", aliases=["g"])
     async def text_dungeon_guide(self, ctx, dungeon: int = 1):
-        if dungeon <= 9:
-            embed = self.build_dungeon_embed(dungeon)
-            if embed is None:
-                await ctx.send("Choose a dungeon from 1 to 15.")
-            else:
-                await ctx.send(embed=embed, view=DungeonGuideView(self, dungeon))
-            return
-        if dungeon > 15:
+        """Open the Dungeon Guide at a selected dungeon (1–15)."""
+        if not 1 <= dungeon <= 15:
             await ctx.send("Choose a dungeon from 1 to 15.")
             return
         await ctx.send(embed=self.build_dungeon_embed(dungeon), view=DungeonGuideView(self, dungeon))
@@ -350,9 +349,9 @@ class Core(commands.Cog):
         embed.add_field(
             name='🐉 Dungeon Guide',
             value=(
-                f'`{p}dungeon` — Open the guide at Dungeon 1.\n'
-                f'`{p}dungeon 5` — Open the guide at a chosen dungeon (1–15).\n'
-                f'`{p}dguide` — Alias for dungeon. Use the buttons and menu to browse.'
+                f'`{p}dungeon guide` — Open the Dungeon Guide at Dungeon 1.\n'
+                f'`{p}dungeon guide 5` — Open the guide at a chosen dungeon (1–15).\n'
+                f'Use the buttons and menu to browse all 15 dungeons.'
             ),
             inline=False
         )
