@@ -56,7 +56,7 @@ class Core(commands.Cog):
         for embed in message.embeds:
             parts.extend([embed.title or "", embed.description or ""])
             for field in embed.fields:
-                parts.extend([field.name or "", field.value or ""])
+                parts.append(f"{field.name or ''}: {field.value or ''}")
         for row in message.components:
             for component in getattr(row, "children", []):
                 label = getattr(component, "label", None)
@@ -136,6 +136,7 @@ class Core(commands.Cog):
         "quest": ("quest",),
         "fishing": ("fishing", "fish"),
         "chopping": ("chopping", "chop"),
+        "work": ("work",),
         "pickup": ("pickup",),
         "mining": ("mining", "mine"),
         "farm": ("farm",),
